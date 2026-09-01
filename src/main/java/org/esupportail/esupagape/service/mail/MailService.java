@@ -92,8 +92,15 @@ public class MailService {
 
     public void sendReferentAlert(List<String> to, Long amenagementId) throws MessagingException {
         if (!checkMailSender()) {
+            logger.info("Referent alert email not sent for amenagement {}: mail sender is not configured", amenagementId);
             return;
         }
+        if (!Boolean.TRUE.equals(applicationProperties.getActivateSendEmails())) {
+            logger.info("Referent alert email not sent for amenagement {}: email sending is disabled", amenagementId);
+            return;
+        }
+        logger.info("Preparing referent alert email for amenagement {} and {} recipient(s): {}",
+                amenagementId, to.size(), to);
         final Context ctx = new Context(Locale.FRENCH);
         setTemplate(ctx);
         ctx.setVariable("referentAmenagementUrl", getApplicationBaseUrl() + "/referent/amenagements/" + amenagementId + "/update");
@@ -108,7 +115,7 @@ public class MailService {
         }
         mimeMessage.setTo(internetAddresses.toArray(InternetAddress[]::new));
         send(mimeMessage.getMimeMessage());
-        logger.info("send referent alert email for " + to);
+        logger.info("Referent alert email sent for amenagement {} to {}", amenagementId, to);
     }
 
     @Transactional
