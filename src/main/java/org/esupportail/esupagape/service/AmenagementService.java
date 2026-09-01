@@ -1032,7 +1032,7 @@ public class AmenagementService {
     }
 
     public void sendAlert(Amenagement amenagement) {
-        List<String> to = resolveAlertRecipients(amenagement, ldapProperties.getScolariteMemberOfSearch());
+        List<String> to = resolveAlertRecipients(amenagement, ldapProperties.getScolariteMemberOfSearch(), "scolarite");
         if(amenagement.getStatusAmenagement().equals(StatusAmenagement.VISE_ADMINISTRATION) && amenagement.getIndividuSendDate() == null) {
             try {
                 if(!to.isEmpty()) {
@@ -1046,39 +1046,59 @@ public class AmenagementService {
     }
 
     public void sendReferentAlert(Amenagement amenagement) {
-        List<String> to = resolveAlertRecipients(amenagement, ldapProperties.getReferentMemberOfSearch());
+        logger.info("Evaluation de l'alerte referent pour l'amenagement {} : statut={}, validationReferentsActive={}",
+                amenagement.getId(), amenagement.getStatusAmenagement(), amenagementWorkflowService.isReferentValidationEnabled());
         if (!amenagementWorkflowService.isReferentValidationEnabled()
                 || !amenagement.getStatusAmenagement().equals(StatusAmenagement.VALIDE_MEDECIN)) {
+            logger.info("Alerte referent ignoree pour l'amenagement {} : le workflow referent n'est pas actif ou l'amenagement n'est pas au statut VALIDE_MEDECIN",
+                    amenagement.getId());
             return;
         }
+        List<String> to = resolveAlertRecipients(amenagement, ldapProperties.getReferentMemberOfSearch(), "referent");
         try {
             if(!to.isEmpty()) {
-                logger.info("Mail d'alerte referent envoyer, aménagement : " + amenagement.getId() + " to " + to);
+                logger.info("Envoi du mail d'alerte referent pour l'amenagement {} aux {} destinataire(s) : {}",
+                        amenagement.getId(), to.size(), to);
                 mailService.sendReferentAlert(to, amenagement.getId());
+                logger.info("Traitement du mail d'alerte referent termine pour l'amenagement {}", amenagement.getId());
+            } else {
+                logger.info("Aucun mail d'alerte referent envoye pour l'amenagement {} : aucun referent eligible trouve",
+                        amenagement.getId());
             }
         } catch (Exception e) {
-            logger.warn("Impossible d'envoyer le mail d'alerte referent, aménagement : " + amenagement.getId(), e);
+            logger.warn("Impossible d'envoyer le mail d'alerte referent, amenagement : " + amenagement.getId(), e);
         }
     }
 
     private void sendReferentAlertIfNeeded(Amenagement amenagement) {
-        if (amenagementWorkflowService.isPendingReferentValidation(amenagement)) {
+        boolean pendingReferentValidation = amenagementWorkflowService.isPendingReferentValidation(amenagement);
+        logger.info("Controle du declenchement de l'alerte referent pour l'amenagement {} : enAttenteValidationReferent={}",
+                amenagement.getId(), pendingReferentValidation);
+        if (pendingReferentValidation) {
             sendReferentAlert(amenagement);
         }
     }
 
-    private List<String> resolveAlertRecipients(Amenagement amenagement, String memberOfSearch) {
+    private List<String> resolveAlertRecipients(Amenagement amenagement, String memberOfSearch, String recipientType) {
         Set<String> recipients = new LinkedHashSet<>();
         if (StringUtils.hasText(applicationProperties.getTestEmail())) {
             recipients.add(applicationProperties.getTestEmail());
+            logger.info("Resolution des destinataires {} pour l'amenagement {} : mode test actif, destinataire force={}",
+                    recipientType, amenagement.getId(), applicationProperties.getTestEmail());
             return new ArrayList<>(recipients);
         }
         if (!StringUtils.hasText(ldapProperties.getAffectationPrincipaleRefIdPrefixFromApo())
                 || !StringUtils.hasText(memberOfSearch)) {
+            logger.info("Resolution des destinataires {} impossible pour l'amenagement {} : prefixeAffectationApoConfigure={}, groupeLdapConfigure={}",
+                    recipientType, amenagement.getId(),
+                    StringUtils.hasText(ldapProperties.getAffectationPrincipaleRefIdPrefixFromApo()),
+                    StringUtils.hasText(memberOfSearch));
             return new ArrayList<>(recipients);
         }
         DossierAmenagement dossierAmenagement = getDossierAmenagementOfCurrentYear(amenagement);
         if (dossierAmenagement == null || dossierAmenagement.getDossier() == null) {
+            logger.info("Resolution des destinataires {} impossible pour l'amenagement {} : aucun dossier pour l'annee courante",
+                    recipientType, amenagement.getId());
             return new ArrayList<>(recipients);
         }
         String codComposante = dossierAmenagement.getDossier().getCodComposante();
@@ -1092,13 +1112,18 @@ public class AmenagementService {
         List<String> uids = userOthersAffectationsRepository.findByCodComposante(codComposante).stream()
                 .map(UserOthersAffectations::getUid)
                 .toList();
-        for (PersonLdap personLdap : personLdapRepository.findByMemberOf(memberOfSearch)) {
+        List<PersonLdap> groupMembers = personLdapRepository.findByMemberOf(memberOfSearch);
+        logger.info("Resolution des destinataires {} pour l'amenagement {} : composante={}, groupeLdap={}, affectationsLdap={}, affectationsComplementaires={}, membresDuGroupe={}",
+                recipientType, amenagement.getId(), codComposante, memberOfSearch, affectations, uids, groupMembers.size());
+        for (PersonLdap personLdap : groupMembers) {
             if ((uids.contains(personLdap.getUid())
                     || affectations.contains(personLdap.getSupannEntiteAffectationPrincipale()))
                     && StringUtils.hasText(personLdap.getMail())) {
                 recipients.add(personLdap.getMail());
             }
         }
+        logger.info("Resolution des destinataires {} terminee pour l'amenagement {} : {} destinataire(s) eligible(s) pour la composante {} : {}",
+                recipientType, amenagement.getId(), recipients.size(), codComposante, recipients);
         return new ArrayList<>(recipients);
     }
 
