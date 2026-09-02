@@ -73,6 +73,7 @@ public class EsupSignatureService {
         HttpEntity<LinkedMultiValueMap<String, Object>> requestEntity = new HttpEntity<>(map, headers);
         requestEntity.getBody().add("scanSignatureFields", "true");
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+        headers.add("x-api-key", applicationProperties.getEsupSignatureApiKey());
         RestTemplate restTemplate = new RestTemplate();
         String workflowId;
         if (typeWorkflow.equals(TypeWorkflow.AVIS)) {

@@ -117,6 +117,8 @@ public class ApplicationProperties {
      */
     private Boolean validationReferents = false;
 
+    private String esupSignatureApiKey;
+
     public String getPath() {
         return path;
     }
@@ -355,5 +357,13 @@ public class ApplicationProperties {
 
     public void setValidationReferents(Boolean validationReferents) {
         this.validationReferents = validationReferents;
+    }
+
+    public String getEsupSignatureApiKey() {
+        return esupSignatureApiKey;
+    }
+
+    public void setEsupSignatureApiKey(String esupSignatureApiKey) {
+        this.esupSignatureApiKey = esupSignatureApiKey;
     }
 }
