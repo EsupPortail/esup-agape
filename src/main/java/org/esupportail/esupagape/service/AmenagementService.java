@@ -487,7 +487,7 @@ public class AmenagementService {
             if (amenagement.getLignesAmenagement().stream().anyMatch(ligne -> ligne.getStatut() == null)) {
                 throw new AgapeException("Toutes les lignes d'aménagement doivent être évaluées avant transmission à l'administration");
             }
-            if (amenagement.getLignesAmenagement().stream()
+            if (!amenagement.getLignesAmenagement().isEmpty() && amenagement.getLignesAmenagement().stream()
                     .map(LigneAmenagement::getStatut)
                     .noneMatch(statut -> StatutLigneAmenagement.ACCEPTE.equals(statut) || StatutLigneAmenagement.MODIFIE.equals(statut))) {
                 throw new AgapeException("Au moins une ligne d'aménagement doit être acceptée ou modifiée avant transmission à l'administration");
