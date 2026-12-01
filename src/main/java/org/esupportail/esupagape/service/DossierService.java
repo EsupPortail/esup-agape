@@ -620,6 +620,7 @@ public class DossierService {
                 if(dossier.getDossierAmenagements().stream().noneMatch(da -> da.getAmenagement().getTypeAmenagement().equals(TypeAmenagement.CURSUS))) {
                     logger.info("dossier " + id + " à supprimer, étudiant reconduit non présent " + dossier.getIndividu().getNumEtu());
                     deleteDossier(id);
+                    return false;
                 }
             }
             return true;
